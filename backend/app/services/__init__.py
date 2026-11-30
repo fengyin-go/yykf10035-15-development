@@ -13,6 +13,7 @@ from app.services.quality import QualityService
 from app.services.archive import ArchiveService
 from app.services.com_audit import ComAuditService
 from app.services.trend_analysis import TrendAnalysisService
+from app.services.det_signoff import DetSignoffService
 from app.services.incident import IncidentService
 from app.services.shift_log import ShiftLogService
 from app.services.capacity import CapacityService
@@ -35,6 +36,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "archive": ArchiveService(),
     "com_audit": ComAuditService(),
     "trend_analysis": TrendAnalysisService(),
+    "det_signoff": DetSignoffService(),
     "incident": IncidentService(),
     "shift_log": ShiftLogService(),
     "capacity": CapacityService(),

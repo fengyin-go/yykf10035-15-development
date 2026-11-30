@@ -1,11 +1,119 @@
 """跨模块业务操作接口：串联多个领域服务的组合业务操作。"""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
+from pydantic import BaseModel, Field
 
 from app.services import SERVICES
 
 router = APIRouter(prefix="/api/cross", tags=["跨模块操作"])
+
+
+class BatchStationItem(BaseModel):
+    """批签单中单个站点的恶化结论。"""
+
+    站点代码: str
+    恶化结论: str
+    区域名称: str | None = None
+    结论版本: str | None = None
+
+
+class BatchSignoffPayload(BaseModel):
+    """恶化评估批签单提交载荷：值班组一次处理本轮所选站点。"""
+
+    批次编号: str
+    stations: list[BatchStationItem]
+    withdrawn: list[str] = Field(default_factory=list)
+    签认人员: str = "值班组"
+    撤回人员: str = "值班分析员"
+
+
+class RegionalRequestPayload(BaseModel):
+    """区域气象报告签发申请载荷。"""
+
+    批次编号: str
+    stations: list[str]
+    发布单位: str = "气象中心"
+    有效时段: str | None = None
+    签发人员: str = "签派员"
+
+
+class ActivateRegionalPayload(BaseModel):
+    """启用区域结果载荷；stations 为空时处理申请内剩余站点。"""
+
+    stations: list[str] | None = None
+
+
+@router.post("/det-signoff/batch")
+def submit_det_signoff_batch(payload: BatchSignoffPayload) -> dict:
+    """值班组提交恶化评估批签单：一次签认本轮所选站点，重复提交按站点更新不重复建行。"""
+    det_svc = SERVICES["det_signoff"]
+    result = det_svc.submit_batch(
+        payload.批次编号,
+        [item.model_dump() for item in payload.stations],
+        withdrawn=payload.withdrawn,
+        operator=payload.签认人员,
+        withdrawer=payload.撤回人员,
+    )
+    return {"ok": True, "data": result}
+
+
+@router.post("/det-signoff/{batch_no}/resign/{station_code}")
+def resign_det_signoff(
+    batch_no: str,
+    station_code: str,
+    conclusion: str = "",
+    version: str = "",
+    operator: str = "值班组",
+) -> dict:
+    """对已撤回的站点结论单独补签新版本。"""
+    det_svc = SERVICES["det_signoff"]
+    row, message = det_svc.resign_station(batch_no, station_code, conclusion, version, operator)
+    if row is None:
+        return {"ok": False, "message": message}
+    return {"ok": True, "message": message, "data": row}
+
+
+@router.get("/det-signoff/approved")
+def list_approved_conclusions(batch_no: str | None = None) -> dict:
+    """查看批签单当前允许气象报告引用的站点结论（仅已签认）。"""
+    det_svc = SERVICES["det_signoff"]
+    rows = det_svc.approved_conclusions(batch_no)
+    return {"ok": True, "count": len(rows), "data": rows}
+
+
+@router.post("/report/regional-request")
+def request_regional_report(payload: RegionalRequestPayload) -> dict:
+    """从气象报告提交区域报告签发申请，可发布区域以批签单已签认结论为限。"""
+    report_svc = SERVICES["report"]
+    result = report_svc.request_regional_issuance(
+        payload.批次编号,
+        payload.stations,
+        publisher=payload.发布单位,
+        valid_period=payload.有效时段,
+        issuer=payload.签发人员,
+    )
+    return {"ok": True, "data": result}
+
+
+@router.post("/report/{report_id}/activate-regional")
+def activate_regional_report(
+    report_id: int, payload: ActivateRegionalPayload | None = Body(default=None)
+) -> dict:
+    """签派员启用区域结果：仅批签单已签认站点可写入区域报告，撤回结论不可引用。"""
+    report_svc = SERVICES["report"]
+    stations = payload.stations if payload else None
+    result, message = report_svc.activate_regional_report(report_id, stations)
+    if result is None:
+        return {"ok": False, "message": message}
+    return {"ok": True, "message": message, "data": result}
+
+
+@router.get("/report/regional-status")
+def regional_report_status() -> dict:
+    """核对哪些区域有实际可用的报告：已生效覆盖范围、实际采用版本与未办结申请。"""
+    report_svc = SERVICES["report"]
+    return {"ok": True, "data": report_svc.regional_report_status()}
 
 
 @router.post("/quality/batch-evaluate")

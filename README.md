@@ -11,7 +11,7 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              19个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -61,6 +61,7 @@ npm run dev
 | 情报归档 | `archive` | 归档记录 | 归档编号、情报类型、原始数据 |
 | 交叉验证 | `com_audit` | 验证记录 | 验证对象、对比来源、偏差阈值 |
 | 趋势分析 | `trend_analysis` | 分析报告 | 分析对象、分析时段、分析指标 |
+| 恶化评估批签单 | `det_signoff` | 批签单 | 批次编号、站点代码、恶化结论 |
 | 特情记录 | `incident` | 特情 | 特情类型、发生时间、影响程度 |
 | 值班日志 | `shift_log` | 日志 | 值班日期、值班人员、接班人员 |
 | 设备运维 | `capacity` | 设备 | 设备名称、所属站点、上次保养 |
